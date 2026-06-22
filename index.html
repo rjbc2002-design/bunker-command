@@ -1,0 +1,1208 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#050806">
+  <title>Bunker Command</title>
+  <style>
+    :root {
+      --ink: #d8ffe0;
+      --green: #41ff78;
+      --green-dim: #1a8f42;
+      --amber: #ffcf5a;
+      --red: #ff5f5f;
+      --cyan: #58d6ff;
+      --black: #050806;
+      --panel: rgba(2, 12, 6, 0.78);
+      --line: rgba(101, 255, 132, 0.38);
+      --shadow: 0 0 18px rgba(65, 255, 120, 0.42);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: var(--black);
+      color: var(--ink);
+      font-family: "Lucida Console", Monaco, Consolas, "Courier New", monospace;
+      user-select: none;
+      touch-action: none;
+    }
+
+    body {
+      position: fixed;
+      inset: 0;
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100dvh;
+      background: radial-gradient(circle at 50% 55%, #102915 0%, #061108 48%, #020403 100%);
+      cursor: crosshair;
+    }
+
+    .crt {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 3;
+      background:
+        linear-gradient(rgba(255,255,255,0.03) 50%, rgba(0,0,0,0.15) 50%),
+        radial-gradient(circle at center, rgba(117,255,152,0.09), transparent 62%);
+      background-size: 100% 4px, 100% 100%;
+      mix-blend-mode: screen;
+    }
+
+    .vignette {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 4;
+      box-shadow: inset 0 0 85px rgba(0, 0, 0, 0.82), inset 0 0 8px rgba(76, 255, 121, 0.28);
+    }
+
+    .hud {
+      position: fixed;
+      left: max(14px, env(safe-area-inset-left));
+      right: max(14px, env(safe-area-inset-right));
+      top: max(10px, env(safe-area-inset-top));
+      z-index: 5;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: start;
+      pointer-events: none;
+    }
+
+    .brand {
+      min-width: 0;
+      text-shadow: var(--shadow);
+    }
+
+    .brand h1 {
+      margin: 0;
+      color: var(--green);
+      font-size: clamp(18px, 3vw, 34px);
+      line-height: 1;
+      letter-spacing: 0;
+      white-space: nowrap;
+    }
+
+    .brand p {
+      margin: 7px 0 0;
+      color: rgba(216, 255, 224, 0.78);
+      font-size: clamp(10px, 1.7vw, 13px);
+      line-height: 1.35;
+    }
+
+    .readouts {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(68px, auto));
+      gap: 8px;
+      justify-content: end;
+    }
+
+    .meter {
+      min-width: 68px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      padding: 7px 9px;
+      box-shadow: inset 0 0 16px rgba(65, 255, 120, 0.08), 0 0 18px rgba(0,0,0,0.3);
+    }
+
+    .meter span {
+      display: block;
+      color: rgba(216, 255, 224, 0.64);
+      font-size: 10px;
+      line-height: 1;
+    }
+
+    .meter strong {
+      display: block;
+      margin-top: 5px;
+      color: var(--green);
+      font-size: clamp(14px, 2vw, 20px);
+      line-height: 1;
+      font-weight: 700;
+      text-shadow: var(--shadow);
+      white-space: nowrap;
+    }
+
+    .controls {
+      position: fixed;
+      top: max(86px, calc(env(safe-area-inset-top) + 76px));
+      right: max(14px, env(safe-area-inset-right));
+      z-index: 6;
+      display: flex;
+      gap: 8px;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: rgba(2, 12, 6, 0.82);
+      color: var(--ink);
+      font: 700 12px/1 "Lucida Console", Monaco, Consolas, "Courier New", monospace;
+      padding: 10px 12px;
+      min-height: 38px;
+      cursor: pointer;
+      box-shadow: inset 0 0 14px rgba(65, 255, 120, 0.1);
+    }
+
+    button:hover,
+    button:focus-visible {
+      outline: none;
+      border-color: var(--green);
+      color: var(--green);
+      box-shadow: var(--shadow), inset 0 0 14px rgba(65, 255, 120, 0.16);
+    }
+
+    button[disabled] {
+      opacity: 0.42;
+      cursor: default;
+      box-shadow: none;
+    }
+
+    .bottom {
+      position: fixed;
+      left: max(14px, env(safe-area-inset-left));
+      right: max(14px, env(safe-area-inset-right));
+      bottom: max(10px, env(safe-area-inset-bottom));
+      z-index: 5;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: end;
+      pointer-events: none;
+    }
+
+    .silo-panel {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(80px, 1fr));
+      gap: 8px;
+      max-width: 620px;
+    }
+
+    .silo-card {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      padding: 8px;
+      min-width: 0;
+    }
+
+    .silo-card b {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      color: var(--green);
+      font-size: 11px;
+      line-height: 1;
+    }
+
+    .pips {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(3px, 1fr));
+      gap: 3px;
+      margin-top: 7px;
+    }
+
+    .pip {
+      height: 7px;
+      border: 1px solid rgba(216, 255, 224, 0.18);
+      background: rgba(216, 255, 224, 0.08);
+    }
+
+    .pip.on {
+      border-color: rgba(65, 255, 120, 0.6);
+      background: var(--green);
+      box-shadow: 0 0 8px rgba(65, 255, 120, 0.7);
+    }
+
+    .pulse-card {
+      border: 1px solid rgba(88, 214, 255, 0.45);
+      background: rgba(2, 10, 14, 0.82);
+      color: var(--cyan);
+      min-width: 142px;
+      padding: 10px;
+      text-align: center;
+      pointer-events: auto;
+    }
+
+    .pulse-card strong {
+      display: block;
+      font-size: 12px;
+      line-height: 1;
+    }
+
+    .pulse-bar {
+      height: 8px;
+      margin-top: 8px;
+      border: 1px solid rgba(88, 214, 255, 0.42);
+      background: rgba(88, 214, 255, 0.1);
+    }
+
+    .pulse-fill {
+      width: 0%;
+      height: 100%;
+      background: var(--cyan);
+      box-shadow: 0 0 10px rgba(88, 214, 255, 0.9);
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 7;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: radial-gradient(circle at center, rgba(12, 36, 18, 0.44), rgba(0, 0, 0, 0.76));
+    }
+
+    .overlay[hidden] {
+      display: none;
+    }
+
+    .briefing {
+      width: min(680px, 100%);
+      border: 1px solid var(--line);
+      background: rgba(2, 10, 5, 0.92);
+      padding: clamp(18px, 4vw, 34px);
+      box-shadow: 0 0 34px rgba(65, 255, 120, 0.16), inset 0 0 28px rgba(65, 255, 120, 0.08);
+    }
+
+    .briefing h2 {
+      margin: 0;
+      color: var(--green);
+      font-size: clamp(30px, 7vw, 60px);
+      line-height: 0.96;
+      letter-spacing: 0;
+      text-shadow: var(--shadow);
+    }
+
+    .briefing p {
+      margin: 16px 0 0;
+      color: rgba(216, 255, 224, 0.78);
+      font-size: clamp(13px, 2.2vw, 16px);
+      line-height: 1.55;
+    }
+
+    .briefing .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 22px;
+    }
+
+    .primary {
+      background: rgba(65, 255, 120, 0.13);
+      color: var(--green);
+      border-color: rgba(65, 255, 120, 0.72);
+      font-size: 14px;
+      min-width: 160px;
+    }
+
+    .status-line {
+      margin-top: 16px;
+      color: var(--amber);
+      font-size: 12px;
+      min-height: 16px;
+    }
+
+    @media (max-width: 760px) {
+      .hud {
+        grid-template-columns: 1fr;
+      }
+
+      .readouts {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        justify-content: stretch;
+      }
+
+      .meter {
+        min-width: 0;
+        padding: 6px;
+      }
+
+      .meter span {
+        font-size: 9px;
+      }
+
+      .meter strong {
+        font-size: 13px;
+      }
+
+      .controls {
+        top: auto;
+        right: max(14px, env(safe-area-inset-right));
+        bottom: max(106px, calc(env(safe-area-inset-bottom) + 96px));
+      }
+
+      .bottom {
+        grid-template-columns: 1fr;
+      }
+
+      .silo-panel {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .pulse-card {
+        justify-self: end;
+        min-width: 126px;
+        padding: 8px;
+      }
+
+      .brand p {
+        max-width: 33ch;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="screen" aria-label="Bunker Command game field"></canvas>
+  <div class="crt"></div>
+  <div class="vignette"></div>
+
+  <header class="hud" aria-live="polite">
+    <div class="brand">
+      <h1>BUNKER COMMAND</h1>
+      <p>Intercept incoming warheads before they reach the lower districts.</p>
+    </div>
+    <div class="readouts">
+      <div class="meter"><span>SCORE</span><strong id="score">000000</strong></div>
+      <div class="meter"><span>WAVE</span><strong id="wave">01</strong></div>
+      <div class="meter"><span>DISTRICTS</span><strong id="districts">06</strong></div>
+      <div class="meter"><span>THREAT</span><strong id="threat">LOW</strong></div>
+    </div>
+  </header>
+
+  <nav class="controls" aria-label="Game controls">
+    <button id="pauseBtn" type="button">PAUSE</button>
+    <button id="soundBtn" type="button">SOUND</button>
+  </nav>
+
+  <footer class="bottom">
+    <div id="siloPanel" class="silo-panel" aria-label="Launcher ammo"></div>
+    <button id="pulseBtn" type="button" class="pulse-card">
+      <strong>FOCUS PULSE</strong>
+      <div class="pulse-bar"><div id="pulseFill" class="pulse-fill"></div></div>
+    </button>
+  </footer>
+
+  <section id="overlay" class="overlay">
+    <div class="briefing">
+      <h2 id="overlayTitle">BUNKER COMMAND</h2>
+      <p id="overlayCopy">
+        Command three counterburst launchers from a battered civil-defense terminal.
+        Read the radar, time your detonations, and keep the districts alive.
+      </p>
+      <div class="row">
+        <button id="startBtn" class="primary" type="button">START DEFENSE</button>
+        <button id="muteStartBtn" type="button">SILENT MODE</button>
+      </div>
+      <div id="statusLine" class="status-line">Mouse, touch, or keyboard ready.</div>
+    </div>
+  </section>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const canvas = document.getElementById("screen");
+      const ctx = canvas.getContext("2d", { alpha: false });
+      const scoreEl = document.getElementById("score");
+      const waveEl = document.getElementById("wave");
+      const districtEl = document.getElementById("districts");
+      const threatEl = document.getElementById("threat");
+      const overlay = document.getElementById("overlay");
+      const overlayTitle = document.getElementById("overlayTitle");
+      const overlayCopy = document.getElementById("overlayCopy");
+      const statusLine = document.getElementById("statusLine");
+      const startBtn = document.getElementById("startBtn");
+      const muteStartBtn = document.getElementById("muteStartBtn");
+      const pauseBtn = document.getElementById("pauseBtn");
+      const soundBtn = document.getElementById("soundBtn");
+      const pulseBtn = document.getElementById("pulseBtn");
+      const pulseFill = document.getElementById("pulseFill");
+      const siloPanel = document.getElementById("siloPanel");
+
+      const state = {
+        phase: "title",
+        w: 0,
+        h: 0,
+        dpr: 1,
+        ground: 0,
+        t: 0,
+        last: performance.now(),
+        score: 0,
+        wave: 1,
+        remaining: 0,
+        spawn: 0,
+        spawnGap: 1,
+        enemyId: 0,
+        muted: false,
+        audio: null,
+        pulse: 0,
+        flash: 0,
+        shake: 0,
+        pointer: { x: 0, y: 0, active: false },
+        enemies: [],
+        friendlies: [],
+        bursts: [],
+        particles: [],
+        districts: [],
+        silos: []
+      };
+
+      const rand = (min, max) => min + Math.random() * (max - min);
+      const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+      const distance = (a, b, c, d) => Math.hypot(a - c, b - d);
+      const pad = (value, size) => String(value).padStart(size, "0");
+
+      function resize() {
+        state.dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+        state.w = Math.max(320, Math.floor(window.innerWidth));
+        state.h = Math.max(460, Math.floor(window.innerHeight));
+        canvas.width = Math.floor(state.w * state.dpr);
+        canvas.height = Math.floor(state.h * state.dpr);
+        canvas.style.width = `${state.w}px`;
+        canvas.style.height = `${state.h}px`;
+        ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+        state.ground = Math.floor(state.h * 0.82);
+        layoutDefenses();
+      }
+
+      function layoutDefenses() {
+        const districtCount = state.districts.length || 6;
+        const oldDistricts = state.districts;
+        const spacing = state.w / (districtCount + 1);
+        state.districts = Array.from({ length: districtCount }, (_, i) => {
+          const old = oldDistricts[i] || {};
+          return {
+            x: spacing * (i + 1),
+            y: state.ground + 16,
+            hp: old.hp == null ? 1 : old.hp,
+            smoke: old.smoke || 0
+          };
+        });
+
+        const oldSilos = state.silos;
+        const y = state.ground + 34;
+        state.silos = [0.13, 0.5, 0.87].map((ratio, i) => {
+          const old = oldSilos[i] || {};
+          return {
+            name: ["A", "B", "C"][i],
+            x: state.w * ratio,
+            y,
+            ammo: old.ammo == null ? 8 : old.ammo,
+            maxAmmo: 8,
+            reload: old.reload || 0,
+            cool: old.cool || 0,
+            hp: old.hp == null ? 1 : old.hp
+          };
+        });
+        updateSiloPanel();
+      }
+
+      function resetGame() {
+        state.phase = "playing";
+        state.score = 0;
+        state.wave = 1;
+        state.pulse = 0;
+        state.flash = 0;
+        state.shake = 0;
+        state.enemies.length = 0;
+        state.friendlies.length = 0;
+        state.bursts.length = 0;
+        state.particles.length = 0;
+        state.districts = Array.from({ length: 6 }, () => ({ hp: 1, smoke: 0 }));
+        state.silos = [];
+        layoutDefenses();
+        beginWave();
+        overlay.hidden = true;
+        statusLine.textContent = "Defense online.";
+        ensureAudio();
+        beep(180, 0.06, "square", 0.05);
+        beep(360, 0.08, "square", 0.04, 0.06);
+        updateHud();
+      }
+
+      function beginWave() {
+        const level = state.wave;
+        state.remaining = 8 + level * 4;
+        state.spawnGap = clamp(1.15 - level * 0.055, 0.42, 1.15);
+        state.spawn = 0.65;
+        state.silos.forEach((silo) => {
+          silo.ammo = Math.min(silo.maxAmmo, silo.ammo + 3);
+          silo.hp = 1;
+        });
+        if (level > 1) {
+          const repair = state.districts.find((d) => d.hp <= 0);
+          if (repair) repair.hp = 1;
+        }
+        createTextBurst(`WAVE ${pad(level, 2)}`, state.w / 2, state.h * 0.38, "#ffcf5a");
+      }
+
+      function threatLabel() {
+        const n = state.enemies.length + state.remaining;
+        if (n > 22) return "MAX";
+        if (n > 14) return "HIGH";
+        if (n > 7) return "MED";
+        return "LOW";
+      }
+
+      function updateHud() {
+        scoreEl.textContent = pad(state.score, 6);
+        waveEl.textContent = pad(state.wave, 2);
+        const alive = state.districts.filter((d) => d.hp > 0).length;
+        districtEl.textContent = pad(alive, 2);
+        threatEl.textContent = threatLabel();
+        pulseFill.style.width = `${Math.floor(state.pulse)}%`;
+        pulseBtn.disabled = state.pulse < 100 || state.phase !== "playing";
+        pauseBtn.textContent = state.phase === "paused" ? "RESUME" : "PAUSE";
+        soundBtn.textContent = state.muted ? "SILENT" : "SOUND";
+        updateSiloPanel();
+      }
+
+      function updateSiloPanel() {
+        siloPanel.innerHTML = state.silos.map((silo) => {
+          const pips = Array.from({ length: silo.maxAmmo }, (_, i) => (
+            `<span class="pip${i < Math.floor(silo.ammo) && silo.hp > 0 ? " on" : ""}"></span>`
+          )).join("");
+          const status = silo.hp > 0 ? pad(Math.floor(silo.ammo), 2) : "OFF";
+          return `<div class="silo-card"><b><span>LAUNCH ${silo.name}</span><span>${status}</span></b><div class="pips">${pips}</div></div>`;
+        }).join("");
+      }
+
+      function ensureAudio() {
+        if (state.audio || state.muted) return;
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) return;
+        state.audio = new AudioContext();
+      }
+
+      function beep(freq, duration, type = "sine", gain = 0.04, delay = 0) {
+        if (state.muted) return;
+        ensureAudio();
+        if (!state.audio) return;
+        const t = state.audio.currentTime + delay;
+        const osc = state.audio.createOscillator();
+        const amp = state.audio.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t);
+        amp.gain.setValueAtTime(0, t);
+        amp.gain.linearRampToValueAtTime(gain, t + 0.01);
+        amp.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+        osc.connect(amp).connect(state.audio.destination);
+        osc.start(t);
+        osc.stop(t + duration + 0.04);
+      }
+
+      function spawnEnemy() {
+        const aliveTargets = [
+          ...state.districts.filter((d) => d.hp > 0).map((d) => ({ x: d.x, y: d.y, kind: "district" })),
+          ...state.silos.filter((s) => s.hp > 0).map((s) => ({ x: s.x, y: s.y, kind: "silo" }))
+        ];
+        if (!aliveTargets.length) return;
+        const target = aliveTargets[Math.floor(Math.random() * aliveTargets.length)];
+        const startX = rand(24, state.w - 24);
+        const startY = rand(-36, -8);
+        const dx = target.x - startX;
+        const dy = target.y - startY;
+        const len = Math.max(1, Math.hypot(dx, dy));
+        const speed = rand(38, 62) + state.wave * 6;
+        state.enemies.push({
+          id: state.enemyId++,
+          sx: startX,
+          sy: startY,
+          x: startX,
+          y: startY,
+          vx: dx / len * speed,
+          vy: dy / len * speed,
+          tx: target.x,
+          ty: target.y,
+          dist: len,
+          age: 0,
+          splitAt: state.wave > 2 && Math.random() < 0.36 ? rand(0.34, 0.64) : 2,
+          progress: 0,
+          targetKind: target.kind,
+          trail: [],
+          alive: true
+        });
+        beep(90 + state.wave * 8, 0.04, "sawtooth", 0.012);
+      }
+
+      function splitEnemy(enemy) {
+        const targets = state.districts.filter((d) => d.hp > 0);
+        if (!targets.length) return;
+        for (let i = 0; i < 2; i++) {
+          const target = targets[Math.floor(Math.random() * targets.length)];
+          const dx = target.x - enemy.x;
+          const dy = target.y - enemy.y;
+          const len = Math.max(1, Math.hypot(dx, dy));
+          const speed = rand(48, 70) + state.wave * 5;
+          state.enemies.push({
+            id: state.enemyId++,
+            sx: enemy.x,
+            sy: enemy.y,
+            x: enemy.x,
+            y: enemy.y,
+            vx: dx / len * speed,
+            vy: dy / len * speed,
+            tx: target.x,
+            ty: target.y,
+            dist: len,
+            age: 0,
+            splitAt: 2,
+            progress: 0,
+            targetKind: "district",
+            trail: [],
+            alive: true
+          });
+        }
+        createBurst(enemy.x, enemy.y, 26, "#ffcf5a", false);
+      }
+
+      function chooseSilo(x) {
+        const ready = state.silos
+          .filter((s) => s.hp > 0 && s.ammo >= 1 && s.cool <= 0)
+          .sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x));
+        return ready[0] || null;
+      }
+
+      function fireAt(x, y) {
+        if (state.phase === "title" || state.phase === "gameover") {
+          resetGame();
+          return;
+        }
+        if (state.phase !== "playing") return;
+        const silo = chooseSilo(x);
+        if (!silo) {
+          statusLine.textContent = "Launchers cooling.";
+          beep(120, 0.06, "square", 0.018);
+          return;
+        }
+        silo.ammo -= 1;
+        silo.cool = 0.22;
+        const dx = x - silo.x;
+        const dy = y - silo.y;
+        const len = Math.max(1, Math.hypot(dx, dy));
+        const speed = 680;
+        state.friendlies.push({
+          x: silo.x,
+          y: silo.y,
+          tx: clamp(x, 10, state.w - 10),
+          ty: clamp(y, 28, state.ground - 16),
+          vx: dx / len * speed,
+          vy: dy / len * speed,
+          trail: []
+        });
+        beep(310, 0.05, "square", 0.025);
+        updateHud();
+      }
+
+      function triggerPulse() {
+        if (state.phase !== "playing" || state.pulse < 100) return;
+        state.pulse = 0;
+        state.flash = 0.65;
+        state.shake = 8;
+        createBurst(state.w / 2, state.h * 0.48, Math.max(state.w, state.h) * 0.62, "#58d6ff", true);
+        state.enemies.forEach((enemy) => {
+          enemy.alive = false;
+          state.score += 45;
+          spark(enemy.x, enemy.y, "#58d6ff", 8);
+        });
+        beep(100, 0.28, "sawtooth", 0.055);
+        beep(420, 0.16, "square", 0.026, 0.08);
+        updateHud();
+      }
+
+      function impactAt(x, y) {
+        state.flash = 0.34;
+        state.shake = 10;
+        createBurst(x, y, 54, "#ff5f5f", false);
+        spark(x, y, "#ff5f5f", 18);
+        beep(54, 0.18, "sawtooth", 0.06);
+        let hit = false;
+        state.districts.forEach((district) => {
+          if (district.hp > 0 && Math.abs(district.x - x) < Math.max(40, state.w * 0.045)) {
+            district.hp = 0;
+            district.smoke = 1;
+            hit = true;
+          }
+        });
+        state.silos.forEach((silo) => {
+          if (silo.hp > 0 && Math.abs(silo.x - x) < Math.max(44, state.w * 0.05)) {
+            silo.hp = 0;
+            silo.ammo = 0;
+            hit = true;
+          }
+        });
+        if (!hit) {
+          const closest = state.districts.filter((d) => d.hp > 0)
+            .sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0];
+          if (closest && Math.abs(closest.x - x) < 70) closest.hp = 0;
+        }
+      }
+
+      function createBurst(x, y, maxRadius, color, hostile) {
+        state.bursts.push({
+          x,
+          y,
+          r: 2,
+          max: maxRadius,
+          age: 0,
+          life: hostile ? 0.76 : 0.58,
+          color,
+          hostile
+        });
+      }
+
+      function createTextBurst(text, x, y, color) {
+        state.particles.push({ text, x, y, vx: 0, vy: -24, life: 1.3, age: 0, color, size: 28 });
+      }
+
+      function spark(x, y, color, count) {
+        for (let i = 0; i < count; i++) {
+          const a = rand(0, Math.PI * 2);
+          const s = rand(30, 170);
+          state.particles.push({
+            x,
+            y,
+            vx: Math.cos(a) * s,
+            vy: Math.sin(a) * s,
+            life: rand(0.35, 0.9),
+            age: 0,
+            color,
+            size: rand(1.5, 3.8)
+          });
+        }
+      }
+
+      function update(dt) {
+        if (state.phase !== "playing") return;
+        state.t += dt;
+        state.spawn -= dt;
+        if (state.remaining > 0 && state.spawn <= 0) {
+          spawnEnemy();
+          state.remaining -= 1;
+          state.spawn = state.spawnGap * rand(0.68, 1.22);
+        }
+
+        state.silos.forEach((silo) => {
+          silo.cool = Math.max(0, silo.cool - dt);
+          if (silo.hp > 0 && silo.ammo < silo.maxAmmo) {
+            silo.reload += dt;
+            const reloadRate = Math.max(0.32, 0.78 - state.wave * 0.018);
+            if (silo.reload >= reloadRate) {
+              silo.reload = 0;
+              silo.ammo = Math.min(silo.maxAmmo, silo.ammo + 1);
+            }
+          }
+        });
+
+        for (const friendly of state.friendlies) {
+          friendly.x += friendly.vx * dt;
+          friendly.y += friendly.vy * dt;
+          friendly.trail.push({ x: friendly.x, y: friendly.y });
+          if (friendly.trail.length > 18) friendly.trail.shift();
+          if (Math.sign(friendly.tx - friendly.x) !== Math.sign(friendly.vx) ||
+              Math.sign(friendly.ty - friendly.y) !== Math.sign(friendly.vy) ||
+              distance(friendly.x, friendly.y, friendly.tx, friendly.ty) < 12) {
+            friendly.done = true;
+            createBurst(friendly.tx, friendly.ty, 56, "#41ff78", false);
+            beep(540, 0.04, "triangle", 0.03);
+          }
+        }
+        state.friendlies = state.friendlies.filter((friendly) => !friendly.done);
+
+        for (const enemy of state.enemies) {
+          enemy.age += dt;
+          enemy.x += enemy.vx * dt;
+          enemy.y += enemy.vy * dt;
+          enemy.trail.push({ x: enemy.x, y: enemy.y });
+          if (enemy.trail.length > 25) enemy.trail.shift();
+          enemy.progress = enemy.dist ? clamp(1 - distance(enemy.x, enemy.y, enemy.tx, enemy.ty) / enemy.dist, 0, 1) : 1;
+          if (enemy.progress > enemy.splitAt) {
+            enemy.splitAt = 2;
+            splitEnemy(enemy);
+          }
+          if (distance(enemy.x, enemy.y, enemy.tx, enemy.ty) < 10 || enemy.y >= state.ground + 44) {
+            enemy.alive = false;
+            impactAt(enemy.tx, enemy.ty);
+          }
+        }
+
+        for (const burst of state.bursts) {
+          burst.age += dt;
+          const p = clamp(burst.age / burst.life, 0, 1);
+          burst.r = burst.max * Math.sin(p * Math.PI * 0.86);
+          if (!burst.hostile) {
+            for (const enemy of state.enemies) {
+              if (enemy.alive && distance(enemy.x, enemy.y, burst.x, burst.y) <= burst.r) {
+                enemy.alive = false;
+                state.score += 100 + state.wave * 7;
+                state.pulse = clamp(state.pulse + 8, 0, 100);
+                spark(enemy.x, enemy.y, "#41ff78", 10);
+                beep(rand(500, 780), 0.035, "square", 0.018);
+              }
+            }
+          }
+        }
+
+        state.enemies = state.enemies.filter((enemy) => enemy.alive);
+        state.bursts = state.bursts.filter((burst) => burst.age < burst.life);
+
+        for (const particle of state.particles) {
+          particle.age += dt;
+          particle.x += (particle.vx || 0) * dt;
+          particle.y += (particle.vy || 0) * dt;
+          if (!particle.text) particle.vy += 80 * dt;
+        }
+        state.particles = state.particles.filter((particle) => particle.age < particle.life);
+
+        state.flash = Math.max(0, state.flash - dt * 1.6);
+        state.shake = Math.max(0, state.shake - dt * 20);
+
+        if (state.remaining <= 0 && state.enemies.length === 0 && state.friendlies.length === 0 && state.bursts.length === 0) {
+          const alive = state.districts.filter((d) => d.hp > 0).length;
+          const bonus = alive * 250 + state.silos.reduce((sum, s) => sum + Math.floor(s.ammo) * 8, 0);
+          state.score += bonus;
+          state.wave += 1;
+          state.pulse = clamp(state.pulse + 20, 0, 100);
+          beginWave();
+          updateHud();
+        }
+
+        if (state.districts.every((d) => d.hp <= 0)) {
+          endGame();
+        }
+      }
+
+      function endGame() {
+        state.phase = "gameover";
+        overlay.hidden = false;
+        overlayTitle.textContent = "SIGNAL LOST";
+        overlayCopy.textContent = `Final score ${pad(state.score, 6)}. The districts went dark on wave ${pad(state.wave, 2)}.`;
+        startBtn.textContent = "RESTART";
+        statusLine.textContent = "Defense record archived.";
+        beep(96, 0.16, "sawtooth", 0.045);
+        beep(68, 0.24, "sawtooth", 0.04, 0.12);
+      }
+
+      function draw() {
+        const shakeX = state.shake ? rand(-state.shake, state.shake) : 0;
+        const shakeY = state.shake ? rand(-state.shake, state.shake) : 0;
+        ctx.save();
+        ctx.translate(shakeX, shakeY);
+        drawBackground();
+        drawTrails();
+        drawDefenses();
+        drawProjectiles();
+        drawBursts();
+        drawPointer();
+        drawParticles();
+        ctx.restore();
+
+        if (state.flash > 0) {
+          ctx.fillStyle = `rgba(255, 246, 199, ${state.flash * 0.22})`;
+          ctx.fillRect(0, 0, state.w, state.h);
+        }
+      }
+
+      function drawBackground() {
+        const g = ctx.createRadialGradient(state.w * 0.5, state.h * 0.58, 0, state.w * 0.5, state.h * 0.58, Math.max(state.w, state.h));
+        g.addColorStop(0, "#123119");
+        g.addColorStop(0.54, "#07140a");
+        g.addColorStop(1, "#020403");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, state.w, state.h);
+
+        ctx.strokeStyle = "rgba(65, 255, 120, 0.08)";
+        ctx.lineWidth = 1;
+        const grid = Math.max(32, Math.min(54, state.w / 18));
+        const offset = (state.t * 12) % grid;
+        for (let x = -grid; x < state.w + grid; x += grid) {
+          ctx.beginPath();
+          ctx.moveTo(x + offset, 0);
+          ctx.lineTo(x - state.w * 0.12 + offset, state.ground + 30);
+          ctx.stroke();
+        }
+        for (let y = 90; y < state.ground + 40; y += grid) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(state.w, y);
+          ctx.stroke();
+        }
+
+        ctx.strokeStyle = "rgba(255, 207, 90, 0.26)";
+        ctx.beginPath();
+        ctx.moveTo(0, state.ground + 52);
+        ctx.lineTo(state.w, state.ground + 52);
+        ctx.stroke();
+      }
+
+      function drawDefenses() {
+        ctx.save();
+        ctx.fillStyle = "rgba(2, 6, 3, 0.84)";
+        ctx.fillRect(0, state.ground + 50, state.w, state.h - state.ground);
+        ctx.strokeStyle = "rgba(65, 255, 120, 0.42)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, state.ground + 52);
+        ctx.lineTo(state.w, state.ground + 52);
+        ctx.stroke();
+
+        for (const district of state.districts) {
+          if (district.hp > 0) {
+            const w = clamp(state.w * 0.048, 26, 54);
+            ctx.fillStyle = "rgba(65, 255, 120, 0.18)";
+            ctx.strokeStyle = "rgba(65, 255, 120, 0.84)";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.roundRect(district.x - w / 2, district.y - 30, w, 30, 3);
+            ctx.fill();
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(district.x, district.y - 31, w * 0.38, Math.PI, 0);
+            ctx.stroke();
+            for (let i = -1; i <= 1; i++) {
+              ctx.fillStyle = i === 0 ? "#ffcf5a" : "#41ff78";
+              ctx.fillRect(district.x + i * w * 0.22 - 2, district.y - 18, 4, 8);
+            }
+          } else {
+            ctx.strokeStyle = "rgba(255, 95, 95, 0.58)";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(district.x - 20, district.y - 26);
+            ctx.lineTo(district.x + 20, district.y);
+            ctx.moveTo(district.x + 18, district.y - 25);
+            ctx.lineTo(district.x - 18, district.y);
+            ctx.stroke();
+            ctx.fillStyle = "rgba(255, 95, 95, 0.12)";
+            ctx.fillRect(district.x - 22, district.y - 16, 44, 16);
+          }
+        }
+
+        for (const silo of state.silos) {
+          const active = silo.hp > 0;
+          ctx.fillStyle = active ? "rgba(88, 214, 255, 0.16)" : "rgba(255, 95, 95, 0.14)";
+          ctx.strokeStyle = active ? "rgba(88, 214, 255, 0.76)" : "rgba(255, 95, 95, 0.52)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(silo.x - 24, silo.y + 16);
+          ctx.lineTo(silo.x, silo.y - 28);
+          ctx.lineTo(silo.x + 24, silo.y + 16);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = active ? "#58d6ff" : "#ff5f5f";
+          ctx.font = "700 12px monospace";
+          ctx.textAlign = "center";
+          ctx.fillText(silo.name, silo.x, silo.y + 9);
+        }
+        ctx.restore();
+      }
+
+      function drawTrails() {
+        ctx.save();
+        ctx.lineWidth = 2;
+        for (const friendly of state.friendlies) {
+          ctx.strokeStyle = "rgba(65, 255, 120, 0.72)";
+          ctx.beginPath();
+          friendly.trail.forEach((p, i) => {
+            if (i === 0) ctx.moveTo(p.x, p.y);
+            else ctx.lineTo(p.x, p.y);
+          });
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawProjectiles() {
+        ctx.save();
+        for (const enemy of state.enemies) {
+          ctx.fillStyle = "#ff5f5f";
+          ctx.shadowColor = "#ff5f5f";
+          ctx.shadowBlur = 14;
+          ctx.beginPath();
+          ctx.arc(enemy.x, enemy.y, 3.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
+        for (const friendly of state.friendlies) {
+          ctx.fillStyle = "#41ff78";
+          ctx.shadowColor = "#41ff78";
+          ctx.shadowBlur = 16;
+          ctx.beginPath();
+          ctx.arc(friendly.x, friendly.y, 4.4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
+        ctx.restore();
+      }
+
+      function drawBursts() {
+        ctx.save();
+        for (const burst of state.bursts) {
+          const alpha = clamp(1 - burst.age / burst.life, 0, 1);
+          ctx.strokeStyle = hexToRgba(burst.color, alpha * 0.82);
+          ctx.fillStyle = hexToRgba(burst.color, alpha * 0.09);
+          ctx.lineWidth = 2;
+          ctx.shadowColor = burst.color;
+          ctx.shadowBlur = 18;
+          ctx.beginPath();
+          ctx.arc(burst.x, burst.y, Math.max(1, burst.r), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+          ctx.beginPath();
+          ctx.arc(burst.x, burst.y, Math.max(1, burst.r * 0.42), 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawPointer() {
+        if (!state.pointer.active && state.phase !== "playing") return;
+        const x = state.pointer.x || state.w / 2;
+        const y = state.pointer.y || state.h / 2;
+        ctx.save();
+        ctx.strokeStyle = "rgba(216, 255, 224, 0.55)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x - 14, y);
+        ctx.lineTo(x - 5, y);
+        ctx.moveTo(x + 5, y);
+        ctx.lineTo(x + 14, y);
+        ctx.moveTo(x, y - 14);
+        ctx.lineTo(x, y - 5);
+        ctx.moveTo(x, y + 5);
+        ctx.lineTo(x, y + 14);
+        ctx.arc(x, y, 18 + Math.sin(state.t * 8) * 2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawParticles() {
+        ctx.save();
+        for (const p of state.particles) {
+          const alpha = clamp(1 - p.age / p.life, 0, 1);
+          if (p.text) {
+            ctx.font = `700 ${p.size || 18}px monospace`;
+            ctx.textAlign = "center";
+            ctx.fillStyle = hexToRgba(p.color || "#41ff78", alpha);
+            ctx.shadowColor = p.color || "#41ff78";
+            ctx.shadowBlur = 16;
+            ctx.fillText(p.text, p.x, p.y);
+            ctx.shadowBlur = 0;
+          } else {
+            ctx.fillStyle = hexToRgba(p.color || "#41ff78", alpha);
+            ctx.fillRect(p.x, p.y, p.size || 2, p.size || 2);
+          }
+        }
+        ctx.restore();
+      }
+
+      function hexToRgba(hex, alpha) {
+        const clean = hex.replace("#", "");
+        const r = parseInt(clean.slice(0, 2), 16);
+        const g = parseInt(clean.slice(2, 4), 16);
+        const b = parseInt(clean.slice(4, 6), 16);
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      }
+
+      function loop(now) {
+        const dt = Math.min(0.033, (now - state.last) / 1000);
+        state.last = now;
+        update(dt);
+        draw();
+        updateHud();
+        requestAnimationFrame(loop);
+      }
+
+      function setPointer(event) {
+        const rect = canvas.getBoundingClientRect();
+        const client = event.touches ? event.touches[0] : event;
+        state.pointer.x = client.clientX - rect.left;
+        state.pointer.y = client.clientY - rect.top;
+        state.pointer.active = true;
+      }
+
+      canvas.addEventListener("pointermove", setPointer);
+      canvas.addEventListener("pointerdown", (event) => {
+        setPointer(event);
+        fireAt(state.pointer.x, state.pointer.y);
+      });
+      canvas.addEventListener("pointerleave", () => {
+        state.pointer.active = false;
+      });
+
+      startBtn.addEventListener("click", () => {
+        if (state.phase === "paused") {
+          state.phase = "playing";
+          overlay.hidden = true;
+          updateHud();
+        } else {
+          resetGame();
+        }
+      });
+      muteStartBtn.addEventListener("click", () => {
+        state.muted = !state.muted;
+        if (state.audio && state.audio.state === "running") state.audio.suspend();
+        updateHud();
+        resetGame();
+      });
+      pauseBtn.addEventListener("click", () => {
+        if (state.phase === "playing") {
+          state.phase = "paused";
+          overlay.hidden = false;
+          overlayTitle.textContent = "PAUSED";
+          overlayCopy.textContent = "Radar sweep suspended. Resume when the command line is clear.";
+          startBtn.textContent = "RESUME";
+          statusLine.textContent = `Score ${pad(state.score, 6)}. Wave ${pad(state.wave, 2)}.`;
+        } else if (state.phase === "paused") {
+          state.phase = "playing";
+          overlay.hidden = true;
+        }
+        updateHud();
+      });
+      soundBtn.addEventListener("click", () => {
+        state.muted = !state.muted;
+        if (state.audio) {
+          if (state.muted) state.audio.suspend();
+          else state.audio.resume();
+        }
+        updateHud();
+      });
+      pulseBtn.addEventListener("click", triggerPulse);
+
+      window.addEventListener("keydown", (event) => {
+        if (event.key === " " || event.key === "Enter") {
+          event.preventDefault();
+          if (state.phase === "title" || state.phase === "gameover") resetGame();
+          else if (state.phase === "paused") {
+            state.phase = "playing";
+            overlay.hidden = true;
+          }
+        }
+        if (event.key.toLowerCase() === "p") pauseBtn.click();
+        if (event.key.toLowerCase() === "m") soundBtn.click();
+        if (event.key.toLowerCase() === "f") triggerPulse();
+      });
+
+      window.addEventListener("resize", resize);
+      resize();
+      updateHud();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
